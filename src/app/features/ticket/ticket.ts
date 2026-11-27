@@ -7,7 +7,7 @@ import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs'
 import { AuthService } from '../../core/api/auth.service';
 import { EventService } from '../../core/api/event.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { EVENT_TYPE_LABEL, Event, EventType } from '../../core/models/event.model';
+import { EVENT_TYPE_LABEL, Event, EventType, TicketType } from '../../core/models/event.model';
 import { errorMessage } from '../../core/util/errors';
 import { formatLongDate, formatMoney, formatNumber, formatTimeRange } from '../../core/util/format';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -19,6 +19,8 @@ interface TicketTier {
   price: number;
   seats: boolean;
   perks: string[];
+  available?: number;
+  soldOut?: boolean;
 }
 
 interface SeatSpot {
@@ -140,6 +142,21 @@ export class TicketPage {
   protected readonly seatNotice = signal<string | null>(null);
   protected readonly order = signal<OrderSummary | null>(null);
 
+  protected readonly ticketTypes = signal<TicketType[] | null>(null);
+  protected readonly ticketsError = signal<string | null>(null);
+  protected readonly checkoutBusy = signal(false);
+  protected readonly checkoutError = signal<string | null>(null);
+  protected readonly paymentMethod = signal('bca_va');
+  protected readonly paymentMethods = [
+    { id: 'bca_va', label: 'BCA Virtual Account', hint: 'Transfer lewat m-BCA atau ATM' },
+    { id: 'bni_va', label: 'BNI Virtual Account', hint: 'Transfer lewat BNI Mobile atau ATM' },
+    { id: 'bri_va', label: 'BRI Virtual Account', hint: 'Transfer lewat BRImo atau ATM' },
+    { id: 'permata_va', label: 'Permata Virtual Account', hint: 'Transfer lewat Permata Mobile' },
+    { id: 'qris', label: 'QRIS', hint: 'Scan QR dengan aplikasi pembayaran apa pun' },
+    { id: 'gopay', label: 'GoPay', hint: 'Bayar lewat aplikasi Gojek' },
+  ];
+  private checkoutKey: string | null = null;
+
   protected readonly isAuthenticated = this.auth.isAuthenticated;
   protected readonly formatMoney = formatMoney;
   protected readonly formatNumber = formatNumber;
@@ -159,8 +176,16 @@ export class TicketPage {
 
   protected readonly tiers = computed<TicketTier[]>(() => {
     const value = this.event();
-    return value ? this.buildTiers(value) : [];
+    if (!value) {
+      return [];
+    }
+    const types = this.ticketTypes();
+    if (types && types.length > 0) {
+      return types.map((type) => this.toTier(type));
+    }
+    return this.buildTiers(value);
   });
+  protected readonly realTickets = computed(() => (this.ticketTypes()?.length ?? 0) > 0);
   protected readonly selectedTier = computed<TicketTier | null>(() => {
     const tiers = this.tiers();
     return tiers.find((tier) => tier.id === this.selectedTierId()) ?? tiers[0] ?? null;
@@ -172,7 +197,15 @@ export class TicketPage {
   });
   protected readonly maxQuantity = computed(() => {
     const capacity = this.event()?.capacity ?? 0;
-    return capacity > 0 ? Math.min(MAX_TICKETS, capacity) : MAX_TICKETS;
+    const available = this.selectedTier()?.available;
+    const limits = [MAX_TICKETS];
+    if (capacity > 0) {
+      limits.push(capacity);
+    }
+    if (available !== undefined) {
+      limits.push(Math.max(1, available));
+    }
+    return Math.min(...limits);
   });
   protected readonly total = computed(() => {
     const tier = this.selectedTier();
@@ -183,7 +216,12 @@ export class TicketPage {
   );
   protected readonly checkoutDisabled = computed(
     () =>
-      !this.event() || !this.canBuy() || (this.selectedTier()?.seats === true && this.needsSeats()),
+      !this.event() ||
+      !this.canBuy() ||
+      this.ticketTypes() === null ||
+      this.selectedTier()?.soldOut === true ||
+      (this.realTickets() && !this.paymentMethod()) ||
+      (this.selectedTier()?.seats === true && this.needsSeats()),
   );
   protected readonly checkoutLabel = computed(() => {
     if (!this.canBuy()) {
@@ -200,6 +238,9 @@ export class TicketPage {
     }
     return 'Lanjut ke pembayaran';
   });
+  protected readonly paymentMethodLabel = computed(
+    () => this.paymentMethods.find((method) => method.id === this.paymentMethod())?.label ?? '',
+  );
   protected readonly selectedSeatLabel = computed(() => {
     const seats = this.selectedSeats();
     return seats.length ? seats.join(', ') : 'Belum dipilih';
@@ -256,13 +297,15 @@ export class TicketPage {
   }
 
   protected selectTier(id: string): void {
-    if (id === this.selectedTierId()) {
+    const tier = this.tiers().find((item) => item.id === id);
+    if (!tier || tier.soldOut || id === this.selectedTierId()) {
       return;
     }
     this.selectedTierId.set(id);
     this.quantity.set(1);
     this.selectedSeats.set([]);
     this.seatNotice.set(null);
+    this.resetCheckoutState();
     this.syncSeats();
   }
 
@@ -272,6 +315,7 @@ export class TicketPage {
       return;
     }
     this.quantity.set(next);
+    this.resetCheckoutState();
     this.syncSeats();
   }
 
@@ -327,7 +371,7 @@ export class TicketPage {
   protected checkout(): void {
     const value = this.event();
     const tier = this.selectedTier();
-    if (!value || !tier || !this.canBuy()) {
+    if (!value || !tier || !this.canBuy() || this.checkoutBusy()) {
       return;
     }
     if (!this.isAuthenticated()) {
@@ -336,6 +380,11 @@ export class TicketPage {
     }
     if (tier.seats && this.needsSeats()) {
       this.seatNotice.set('Pilih kursi sesuai jumlah tiket sebelum melanjutkan.');
+      return;
+    }
+
+    if (this.realTickets()) {
+      this.buyTickets(value, tier);
       return;
     }
 
@@ -351,8 +400,82 @@ export class TicketPage {
     this.summaryDialog()?.nativeElement.showModal();
   }
 
+  protected selectPaymentMethod(id: string): void {
+    if (id === this.paymentMethod()) {
+      return;
+    }
+    this.paymentMethod.set(id);
+    this.resetCheckoutState();
+  }
+
+  private buyTickets(event: Event, tier: TicketTier): void {
+    this.checkoutBusy.set(true);
+    this.checkoutError.set(null);
+    this.checkoutKey ??= crypto.randomUUID();
+    this.eventService
+      .createOrder(event.id, tier.id, this.quantity(), this.checkoutKey, this.paymentMethod())
+      .subscribe({
+        next: (created) => {
+          this.checkoutBusy.set(false);
+          this.checkoutKey = null;
+          this.router.navigate(['/events', event.slug, 'pembayaran', created.id]);
+        },
+        error: (error: unknown) => {
+          this.checkoutBusy.set(false);
+          this.checkoutError.set(errorMessage(error));
+        },
+      });
+  }
+
+  private resetCheckoutState(): void {
+    this.checkoutKey = null;
+    this.checkoutError.set(null);
+  }
+
   protected closeSummary(): void {
     this.summaryDialog()?.nativeElement.close();
+  }
+
+  private toTier(type: TicketType): TicketTier {
+    const soldOut = type.available <= 0;
+    return {
+      id: type.id,
+      name: type.name,
+      description:
+        type.description ||
+        (soldOut
+          ? 'Tiket untuk kategori ini sudah habis.'
+          : `${formatNumber(type.available)} tiket tersedia.`),
+      price: type.price,
+      seats: false,
+      perks: soldOut
+        ? ['Tiket habis']
+        : [`Sisa ${formatNumber(type.available)} tiket`, 'Order ID untuk masuk acara'],
+      available: type.available,
+      soldOut,
+    };
+  }
+
+  private loadTicketTypes(eventId: string): void {
+    this.ticketTypes.set(null);
+    this.ticketsError.set(null);
+    this.eventService.listTicketTypes(eventId).subscribe({
+      next: (types) => {
+        this.ticketTypes.set(types);
+        const cheapest = types
+          .filter((type) => type.available > 0)
+          .sort((a, b) => a.price - b.price)[0];
+        this.selectedTierId.set(cheapest?.id ?? '');
+        this.quantity.set(1);
+        this.selectedSeats.set([]);
+        this.seatNotice.set(null);
+        this.resetCheckoutState();
+      },
+      error: (error: unknown) => {
+        this.ticketTypes.set([]);
+        this.ticketsError.set(errorMessage(error));
+      },
+    });
   }
 
   private buildZone(value: Event, tier: TicketTier, index: number): TierZone {
@@ -478,6 +601,10 @@ export class TicketPage {
     this.error.set(null);
     this.notFound.set(false);
     this.event.set(null);
+    this.ticketTypes.set(null);
+    this.ticketsError.set(null);
+    this.checkoutBusy.set(false);
+    this.resetCheckoutState();
     this.selectedTierId.set('');
     this.quantity.set(1);
     this.selectedSeats.set([]);
@@ -494,6 +621,7 @@ export class TicketPage {
     this.quantity.set(1);
     this.selectedSeats.set([]);
     this.seatNotice.set(null);
+    this.loadTicketTypes(value.id);
     if (cheapest?.seats) {
       this.syncSeats();
     }

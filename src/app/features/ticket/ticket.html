@@ -127,12 +127,13 @@
               @for (tier of tiers(); track tier.id) {
                 <button
                   type="button"
-                  class="w-full rounded-2xl border p-4 text-left transition-colors duration-150"
+                  class="w-full rounded-2xl border p-4 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60"
                   [class.border-mint-600]="selectedTierId() === tier.id"
                   [class.bg-mint-50]="selectedTierId() === tier.id"
                   [class.border-slate-200]="selectedTierId() !== tier.id"
                   [class.bg-white]="selectedTierId() !== tier.id"
                   [attr.aria-pressed]="selectedTierId() === tier.id"
+                  [disabled]="tier.soldOut === true"
                   (click)="selectTier(tier.id)"
                 >
                   <div class="flex items-start justify-between gap-4">
@@ -141,7 +142,13 @@
                         class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900"
                       >
                         {{ tier.name }}
-                        @if (tier.seats) {
+                        @if (tier.soldOut) {
+                          <span
+                            class="inline-flex items-center gap-1 rounded-full bg-crimson-50 px-2 py-0.5 text-[10px] font-medium text-crimson-700"
+                          >
+                            Habis
+                          </span>
+                        } @else if (tier.seats) {
                           <span
                             class="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-slate-200"
                           >
@@ -192,6 +199,19 @@
                 </button>
               }
             </div>
+
+            @if (ticketsError(); as message) {
+              <p class="mt-3 rounded-xl bg-crimson-50 px-3 py-2 text-xs text-crimson-700">
+                {{ message }}
+              </p>
+            } @else if (ticketTypes() !== null && ticketTypes()!.length === 0) {
+              <p
+                class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500"
+              >
+                Penyelenggara belum membuka penjualan tiket untuk event ini. Kategori di atas hanya
+                contoh tampilan.
+              </p>
+            }
           </section>
 
           <section
@@ -235,6 +255,60 @@
               </div>
             </div>
           </section>
+
+          @if (realTickets()) {
+            <section
+              class="rounded-2xl border border-slate-100 bg-white p-5 shadow-card"
+              aria-labelledby="metode-heading"
+            >
+              <h2 id="metode-heading" class="text-base font-semibold text-slate-900">
+                Metode pembayaran
+              </h2>
+              <p class="mt-0.5 text-xs text-slate-500">
+                Pilih cara bayar. Instruksi pembayaran tampil di halaman Fayrly setelah pesanan
+                dibuat.
+              </p>
+              <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="metode-heading">
+                @for (method of paymentMethods; track method.id) {
+                  <button
+                    type="button"
+                    class="flex items-start gap-3 rounded-2xl border p-3 text-left transition-colors duration-150"
+                    [class.border-mint-600]="paymentMethod() === method.id"
+                    [class.bg-mint-50]="paymentMethod() === method.id"
+                    [class.border-slate-200]="paymentMethod() !== method.id"
+                    [class.bg-white]="paymentMethod() !== method.id"
+                    role="radio"
+                    [attr.aria-checked]="paymentMethod() === method.id"
+                    (click)="selectPaymentMethod(method.id)"
+                  >
+                    <span
+                      class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                      [class.bg-mint-100]="paymentMethod() === method.id"
+                      [class.text-mint-800]="paymentMethod() === method.id"
+                      [class.bg-slate-100]="paymentMethod() !== method.id"
+                      [class.text-slate-500]="paymentMethod() !== method.id"
+                    >
+                      @if (method.id === 'qris') {
+                        <lucide-icon name="qr-code" class="h-4 w-4" aria-hidden="true" />
+                      } @else if (method.id === 'gopay') {
+                        <lucide-icon name="wallet" class="h-4 w-4" aria-hidden="true" />
+                      } @else {
+                        <lucide-icon name="landmark" class="h-4 w-4" aria-hidden="true" />
+                      }
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block text-sm font-semibold text-slate-900">{{
+                        method.label
+                      }}</span>
+                      <span class="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{{
+                        method.hint
+                      }}</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            </section>
+          }
 
           @if (selectedTier(); as tier) {
             @if (!tier.seats) {
@@ -286,6 +360,14 @@
               <dt class="text-slate-500">Jumlah</dt>
               <dd class="text-right font-medium text-slate-800">{{ quantity() }} tiket</dd>
             </div>
+            @if (realTickets()) {
+              <div class="flex items-start justify-between gap-3">
+                <dt class="text-slate-500">Metode</dt>
+                <dd class="text-right font-medium text-slate-800">
+                  {{ paymentMethodLabel() || '-' }}
+                </dd>
+              </div>
+            }
             <div class="flex items-start justify-between gap-3">
               <dt class="text-slate-500">Kursi</dt>
               <dd class="max-w-[11rem] text-right font-medium text-slate-800">
@@ -308,17 +390,31 @@
           <button
             type="button"
             class="btn-primary mt-4 w-full"
-            [disabled]="checkoutDisabled()"
+            [disabled]="checkoutDisabled() || checkoutBusy()"
             (click)="checkout()"
           >
-            @if (isAuthenticated()) {
-              <lucide-icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+            @if (checkoutBusy()) {
+              <lucide-icon name="loader-circle" class="h-4 w-4 animate-spin" aria-hidden="true" />
+              Memproses…
             } @else {
-              <lucide-icon name="lock" class="h-4 w-4" aria-hidden="true" />
+              @if (isAuthenticated()) {
+                <lucide-icon name="credit-card" class="h-4 w-4" aria-hidden="true" />
+              } @else {
+                <lucide-icon name="lock" class="h-4 w-4" aria-hidden="true" />
+              }
+              {{ checkoutLabel() }}
+              <lucide-icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
             }
-            {{ checkoutLabel() }}
-            <lucide-icon name="arrow-right" class="h-4 w-4" aria-hidden="true" />
           </button>
+
+          @if (checkoutError(); as message) {
+            <p
+              class="mt-2 rounded-xl bg-crimson-50 px-3 py-2 text-[11px] leading-relaxed text-crimson-700"
+              role="status"
+            >
+              {{ message }}
+            </p>
+          }
 
           @if (!isAuthenticated()) {
             <p class="mt-2 text-center text-[11px] leading-relaxed text-slate-400">
@@ -334,8 +430,13 @@
               class="mt-0.5 h-3.5 w-3.5 shrink-0"
               aria-hidden="true"
             />
-            Pemesanan dan pembayaran di halaman ini masih berupa simulasi. Tidak ada transaksi atau
-            pembayaran nyata yang diproses.
+            @if (realTickets()) {
+              Pembayaran diproses oleh Midtrans. Instruksi pembayaran tampil langsung di halaman
+              Fayrly.
+            } @else {
+              Pemesanan dan pembayaran di halaman ini masih berupa simulasi. Tidak ada transaksi
+              atau pembayaran nyata yang diproses.
+            }
           </p>
         </div>
 

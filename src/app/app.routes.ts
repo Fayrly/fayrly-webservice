@@ -17,6 +17,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/ticket/ticket').then((m) => m.TicketPage),
   },
   {
+    path: 'events/:slug/pembayaran/:orderId',
+    title: 'Pembayaran — Fayrly',
+    loadComponent: () => import('./features/payment/payment').then((m) => m.PaymentPage),
+  },
+  {
     path: 'events/:slug',
     title: 'Detail event — Fayrly',
     loadComponent: () =>

@@ -21,7 +21,9 @@ import {
   ChevronRight,
   CircleCheck,
   Clock,
+  Copy,
   CreditCard,
+  Landmark,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -35,6 +37,7 @@ import {
   Music2,
   Phone,
   Plus,
+  QrCode,
   Quote,
   RefreshCw,
   Search,
@@ -51,6 +54,7 @@ import {
   UserRound,
   Users,
   UsersRound,
+  Wallet,
   X,
 } from 'lucide-angular';
 import { routes } from './app.routes';
@@ -74,7 +78,9 @@ const icons = {
   ChevronRight,
   CircleCheck,
   Clock,
+  Copy,
   CreditCard,
+  Landmark,
   Eye,
   EyeOff,
   LoaderCircle,
@@ -87,6 +93,7 @@ const icons = {
   Music2,
   Phone,
   Plus,
+  QrCode,
   Quote,
   RefreshCw,
   Search,
@@ -103,6 +110,7 @@ const icons = {
   UserRound,
   Users,
   UsersRound,
+  Wallet,
   X,
 };
 

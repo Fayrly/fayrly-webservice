@@ -48,12 +48,9 @@
             Pembayaran
           </h1>
           <span
-            class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-            [class.bg-mint-100]="isPaid()"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold"
             [class.text-mint-800]="isPaid()"
-            [class.bg-amber-100]="!isPaid() && !isFinal()"
             [class.text-amber-800]="!isPaid() && !isFinal()"
-            [class.bg-crimson-50]="isFinal() && !isPaid()"
             [class.text-crimson-700]="isFinal() && !isPaid()"
           >
             @if (isPaid()) {

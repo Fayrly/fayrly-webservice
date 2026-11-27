@@ -10,5 +10,5 @@ import { AppHeader } from './layout/header/header';
   templateUrl: './app.html',
 })
 export class App {
-  readonly maintenanceMode = true;
+  readonly maintenanceMode = false;
 }

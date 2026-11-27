@@ -19,8 +19,19 @@ const METHOD_LABELS: Record<string, string> = {
   bni_va: 'BNI Virtual Account',
   bri_va: 'BRI Virtual Account',
   permata_va: 'Permata Virtual Account',
+  mandiri_va: 'Mandiri',
   qris: 'QRIS',
   gopay: 'GoPay',
+};
+
+const METHOD_LOGOS: Record<string, string> = {
+  bca_va: '/payments/bca.svg',
+  bni_va: '/payments/bni.svg',
+  bri_va: '/payments/bri.svg',
+  permata_va: '/payments/permata.svg',
+  mandiri_va: '/payments/mandiri.svg',
+  qris: '/payments/qris.svg',
+  gopay: '/payments/gopay.svg',
 };
 
 function formatWibDateTime(value: string): string {
@@ -72,6 +83,11 @@ export class PaymentPage {
     const method = this.order()?.payment_method ?? '';
     return METHOD_LABELS[method] ?? method;
   });
+  protected readonly methodLogo = computed(() => {
+    const method = this.order()?.payment_method ?? '';
+    return METHOD_LOGOS[method] ?? '';
+  });
+  protected readonly isMandiri = computed(() => this.order()?.payment_method === 'mandiri_va');
   protected readonly expiresLabel = computed(() => {
     const value = this.order()?.expires_at;
     return value ? formatWibDateTime(value) : '';

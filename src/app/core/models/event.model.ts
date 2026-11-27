@@ -62,6 +62,42 @@ export interface EventQuery {
   pageSize?: number;
 }
 
+export interface TicketType {
+  id: string;
+  event_id: string;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  capacity: number;
+  available: number;
+  active: boolean;
+  created_at: string;
+}
+
+export interface TicketOrder {
+  id: string;
+  event_id: string;
+  ticket_type_id: string;
+  event_title: string;
+  ticket_name: string;
+  quantity: number;
+  unit_price: number;
+  gross_amount: number;
+  currency: string;
+  status: string;
+  payment_method?: string;
+  payment_type?: string;
+  va_number?: string;
+  qr_url?: string;
+  deeplink_url?: string;
+  expires_at?: string | null;
+  snap_token?: string;
+  redirect_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   concert: 'Konser',
   charity: 'Amal',

@@ -5,14 +5,6 @@ import { ReviewService } from '../../../core/api/review.service';
 import { Review } from '../../../core/models/review.model';
 import { formatShortDate, initials } from '../../../core/util/format';
 
-const RATING_LABEL: Record<number, string> = {
-  5: 'Sangat memuaskan',
-  4: 'Puas',
-  3: 'Cukup baik',
-  2: 'Kurang',
-  1: 'Perlu perbaikan',
-};
-
 @Component({
   selector: 'app-review-card',
   imports: [RouterLink, LucideAngularModule],
@@ -31,7 +23,6 @@ export class ReviewCard {
 
   protected readonly userInitials = computed(() => initials(this.review().user_name));
   protected readonly dateLabel = computed(() => formatShortDate(this.review().created_at));
-  protected readonly ratingLabel = computed(() => RATING_LABEL[this.review().rating] ?? 'Ulasan');
   protected readonly isLong = computed(() => this.review().body.length > 210);
   protected readonly currentHelpful = computed(
     () => this.helpfulCount() ?? this.review().helpful_count,

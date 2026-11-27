@@ -115,9 +115,7 @@
                 <p class="mt-0.5 text-xs text-slate-500">Harga mengikuti kategori yang dipilih.</p>
               </div>
               @if (ev.capacity > 0) {
-                <span
-                  class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500"
-                >
+                <span class="shrink-0 text-[11px] text-slate-500">
                   Kuota {{ formatNumber(ev.capacity) }}
                 </span>
               }
@@ -143,14 +141,12 @@
                       >
                         {{ tier.name }}
                         @if (tier.soldOut) {
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full bg-crimson-50 px-2 py-0.5 text-[10px] font-medium text-crimson-700"
-                          >
+                          <span class="text-[10px] font-medium text-crimson-700">
                             Habis
                           </span>
                         } @else if (tier.seats) {
                           <span
-                            class="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-slate-200"
+                            class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500"
                           >
                             <lucide-icon name="armchair" class="h-3 w-3" aria-hidden="true" />
                             Kursi bernomor

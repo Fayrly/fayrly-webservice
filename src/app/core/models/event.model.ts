@@ -89,6 +89,8 @@ export interface TicketOrder {
   payment_method?: string;
   payment_type?: string;
   va_number?: string;
+  bill_key?: string;
+  biller_code?: string;
   qr_url?: string;
   deeplink_url?: string;
   expires_at?: string | null;

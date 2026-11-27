@@ -1,7 +1,13 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { Event, EventListResponse, EventQuery } from '../models/event.model';
+import {
+  Event,
+  EventListResponse,
+  EventQuery,
+  TicketOrder,
+  TicketType,
+} from '../models/event.model';
 
 @Injectable({ providedIn: 'root' })
 export class EventService {
@@ -37,6 +43,45 @@ export class EventService {
   get(idOrSlug: string): Observable<Event> {
     return this.http
       .get<{ data: Event }>(`/events/${encodeURIComponent(idOrSlug)}`)
+      .pipe(map((response) => response.data));
+  }
+
+  listTicketTypes(eventId: string): Observable<TicketType[]> {
+    return this.http
+      .get<{ data: TicketType[] }>(`/events/${encodeURIComponent(eventId)}/ticket-types`)
+      .pipe(map((response) => response.data));
+  }
+
+  createOrder(
+    eventId: string,
+    ticketTypeId: string,
+    quantity: number,
+    idempotencyKey: string,
+    paymentMethod: string,
+  ): Observable<TicketOrder> {
+    return this.http
+      .post<{ data: TicketOrder }>(
+        `/events/${encodeURIComponent(eventId)}/orders`,
+        { ticket_type_id: ticketTypeId, quantity, payment_method: paymentMethod },
+        { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
+      )
+      .pipe(map((response) => response.data));
+  }
+
+  getOrder(eventId: string, orderId: string): Observable<TicketOrder> {
+    return this.http
+      .get<{ data: TicketOrder }>(
+        `/events/${encodeURIComponent(eventId)}/orders/${encodeURIComponent(orderId)}`,
+      )
+      .pipe(map((response) => response.data));
+  }
+
+  syncOrder(eventId: string, orderId: string): Observable<TicketOrder> {
+    return this.http
+      .post<{ data: TicketOrder }>(
+        `/events/${encodeURIComponent(eventId)}/orders/${encodeURIComponent(orderId)}/sync`,
+        {},
+      )
       .pipe(map((response) => response.data));
   }
 }

@@ -144,18 +144,6 @@ export class TicketPage {
 
   protected readonly ticketTypes = signal<TicketType[] | null>(null);
   protected readonly ticketsError = signal<string | null>(null);
-  protected readonly checkoutBusy = signal(false);
-  protected readonly checkoutError = signal<string | null>(null);
-  protected readonly paymentMethod = signal('bca_va');
-  protected readonly paymentMethods = [
-    { id: 'bca_va', label: 'BCA Virtual Account', hint: 'Transfer lewat m-BCA atau ATM' },
-    { id: 'bni_va', label: 'BNI Virtual Account', hint: 'Transfer lewat BNI Mobile atau ATM' },
-    { id: 'bri_va', label: 'BRI Virtual Account', hint: 'Transfer lewat BRImo atau ATM' },
-    { id: 'permata_va', label: 'Permata Virtual Account', hint: 'Transfer lewat Permata Mobile' },
-    { id: 'qris', label: 'QRIS', hint: 'Scan QR dengan aplikasi pembayaran apa pun' },
-    { id: 'gopay', label: 'GoPay', hint: 'Bayar lewat aplikasi Gojek' },
-  ];
-  private checkoutKey: string | null = null;
 
   protected readonly isAuthenticated = this.auth.isAuthenticated;
   protected readonly formatMoney = formatMoney;
@@ -220,7 +208,6 @@ export class TicketPage {
       !this.canBuy() ||
       this.ticketTypes() === null ||
       this.selectedTier()?.soldOut === true ||
-      (this.realTickets() && !this.paymentMethod()) ||
       (this.selectedTier()?.seats === true && this.needsSeats()),
   );
   protected readonly checkoutLabel = computed(() => {
@@ -236,11 +223,8 @@ export class TicketPage {
     if (this.selectedTier()?.price === 0) {
       return 'Konfirmasi kehadiran';
     }
-    return 'Lanjut ke pembayaran';
+    return 'Lanjut ke konfirmasi';
   });
-  protected readonly paymentMethodLabel = computed(
-    () => this.paymentMethods.find((method) => method.id === this.paymentMethod())?.label ?? '',
-  );
   protected readonly selectedSeatLabel = computed(() => {
     const seats = this.selectedSeats();
     return seats.length ? seats.join(', ') : 'Belum dipilih';
@@ -305,7 +289,6 @@ export class TicketPage {
     this.quantity.set(1);
     this.selectedSeats.set([]);
     this.seatNotice.set(null);
-    this.resetCheckoutState();
     this.syncSeats();
   }
 
@@ -315,7 +298,6 @@ export class TicketPage {
       return;
     }
     this.quantity.set(next);
-    this.resetCheckoutState();
     this.syncSeats();
   }
 
@@ -371,7 +353,7 @@ export class TicketPage {
   protected checkout(): void {
     const value = this.event();
     const tier = this.selectedTier();
-    if (!value || !tier || !this.canBuy() || this.checkoutBusy()) {
+    if (!value || !tier || !this.canBuy()) {
       return;
     }
     if (!this.isAuthenticated()) {
@@ -384,7 +366,9 @@ export class TicketPage {
     }
 
     if (this.realTickets()) {
-      this.buyTickets(value, tier);
+      this.router.navigate(['/events', value.slug, 'konfirmasi', tier.id], {
+        queryParams: { qty: this.quantity() },
+      });
       return;
     }
 
@@ -398,38 +382,6 @@ export class TicketPage {
       currency: value.currency || 'IDR',
     });
     this.summaryDialog()?.nativeElement.showModal();
-  }
-
-  protected selectPaymentMethod(id: string): void {
-    if (id === this.paymentMethod()) {
-      return;
-    }
-    this.paymentMethod.set(id);
-    this.resetCheckoutState();
-  }
-
-  private buyTickets(event: Event, tier: TicketTier): void {
-    this.checkoutBusy.set(true);
-    this.checkoutError.set(null);
-    this.checkoutKey ??= crypto.randomUUID();
-    this.eventService
-      .createOrder(event.id, tier.id, this.quantity(), this.checkoutKey, this.paymentMethod())
-      .subscribe({
-        next: (created) => {
-          this.checkoutBusy.set(false);
-          this.checkoutKey = null;
-          this.router.navigate(['/events', event.slug, 'pembayaran', created.id]);
-        },
-        error: (error: unknown) => {
-          this.checkoutBusy.set(false);
-          this.checkoutError.set(errorMessage(error));
-        },
-      });
-  }
-
-  private resetCheckoutState(): void {
-    this.checkoutKey = null;
-    this.checkoutError.set(null);
   }
 
   protected closeSummary(): void {
@@ -469,7 +421,6 @@ export class TicketPage {
         this.quantity.set(1);
         this.selectedSeats.set([]);
         this.seatNotice.set(null);
-        this.resetCheckoutState();
       },
       error: (error: unknown) => {
         this.ticketTypes.set([]);
@@ -603,8 +554,6 @@ export class TicketPage {
     this.event.set(null);
     this.ticketTypes.set(null);
     this.ticketsError.set(null);
-    this.checkoutBusy.set(false);
-    this.resetCheckoutState();
     this.selectedTierId.set('');
     this.quantity.set(1);
     this.selectedSeats.set([]);

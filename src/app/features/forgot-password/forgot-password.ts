@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChildren } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../core/api/auth.service';
@@ -18,6 +18,22 @@ const STEP_LABEL: Record<Step, string> = {
   selector: 'app-forgot-password',
   imports: [RouterLink, LucideAngularModule],
   templateUrl: './forgot-password.html',
+  styles: `
+    @keyframes otpSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .otp-digit-enter {
+      animation: otpSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  `,
 })
 export class ForgotPasswordPage {
   private readonly auth = inject(AuthService);
@@ -40,6 +56,10 @@ export class ForgotPasswordPage {
 
   protected readonly stepNumber = computed(() => STEP_NUMBER[this.step()]);
   protected readonly stepLabel = computed(() => STEP_LABEL[this.step()]);
+  protected readonly otpDigits = computed(() =>
+    Array.from({ length: 6 }, (_, i) => this.code()[i] ?? ''),
+  );
+  private readonly otpInputs = viewChildren<ElementRef<HTMLInputElement>>('otpInput');
 
   private cooldownTimer: number | null = null;
   private redirectTimer: number | null = null;
@@ -60,6 +80,81 @@ export class ForgotPasswordPage {
     const digits = input.value.replace(/\D/g, '').slice(0, 6);
     input.value = digits;
     this.code.set(digits);
+  }
+
+  protected onOtpInput(index: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value.replace(/\D/g, '');
+    const current = Array.from({ length: 6 }, (_, i) => this.code()[i] ?? '');
+
+    if (raw.length > 1) {
+      const chars = raw.slice(0, 6 - index).split('');
+      chars.forEach((ch, offset) => {
+        current[index + offset] = ch;
+      });
+      this.code.set(current.join(''));
+      input.value = current[index] ?? '';
+      const nextIndex = Math.min(index + chars.length, 5);
+      this.focusOtp(nextIndex);
+      return;
+    }
+
+    const digit = raw.slice(-1);
+    current[index] = digit;
+    this.code.set(current.join(''));
+    input.value = digit;
+
+    if (digit && index < 5) {
+      this.focusOtp(index + 1);
+    }
+  }
+
+  protected onOtpKeydown(index: number, event: KeyboardEvent): void {
+    if (event.key === 'Backspace') {
+      const current = Array.from({ length: 6 }, (_, i) => this.code()[i] ?? '');
+      if (!current[index] && index > 0) {
+        event.preventDefault();
+        current[index - 1] = '';
+        this.code.set(current.join(''));
+        this.focusOtp(index - 1);
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      this.focusOtp(index - 1);
+    } else if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault();
+      this.focusOtp(index + 1);
+    }
+  }
+
+  protected onOtpPaste(index: number, event: ClipboardEvent): void {
+    const text = event.clipboardData?.getData('text') ?? '';
+    const digits = text.replace(/\D/g, '').slice(0, 6);
+    if (!digits) {
+      return;
+    }
+    event.preventDefault();
+    const start = digits.length === 6 ? 0 : index;
+    const current = Array.from({ length: 6 }, (_, i) => this.code()[i] ?? '');
+    digits.split('').forEach((ch, offset) => {
+      if (start + offset < 6) {
+        current[start + offset] = ch;
+      }
+    });
+    this.code.set(current.join(''));
+    const nextIndex = Math.min(start + digits.length - 1, 5);
+    this.focusOtp(nextIndex);
+  }
+
+  private focusOtp(index: number): void {
+    const target = this.otpInputs()[index]?.nativeElement;
+    if (target) {
+      target.focus();
+      target.select();
+    }
   }
 
   protected onPasswordInput(event: Event): void {

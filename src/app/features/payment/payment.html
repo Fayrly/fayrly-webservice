@@ -103,35 +103,121 @@
           </span>
           <h2 class="mt-3 text-lg font-semibold text-slate-900">Pembayaran berhasil</h2>
           <p class="mx-auto mt-1 max-w-md text-sm leading-relaxed text-slate-500">
-            Pembayaranmu sudah terkonfirmasi. Simpan struk ini dan tunjukkan nomor invoice saat
-            masuk acara.
+            Pembayaranmu sudah terkonfirmasi. Simpan invoice ini sebagai bukti pembayaran dan
+            tunjukkan nomor invoice saat masuk acara.
           </p>
-          <dl
-            class="mx-auto mt-4 max-w-sm space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left text-sm"
-            aria-label="Struk pembayaran"
-          >
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-slate-500">No. invoice</dt>
-              <dd class="font-mono font-semibold tracking-wide text-slate-900">
+        </section>
+
+        <section
+          class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 text-left sm:p-6"
+          aria-labelledby="invoice-heading"
+        >
+          <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+            <div class="min-w-0">
+              <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                Invoice
+              </p>
+              <h2
+                id="invoice-heading"
+                class="mt-1 break-all font-mono text-lg font-semibold tracking-wide text-slate-900"
+              >
                 {{ ord.invoice_number }}
-              </dd>
+              </h2>
             </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-slate-500">Tiket</dt>
-              <dd class="text-right font-medium text-slate-800">
-                {{ ord.ticket_name }} · {{ ord.quantity }} tiket
-              </dd>
-            </div>
-            <div
-              class="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2"
+            <span
+              class="inline-flex items-center gap-1.5 rounded-full bg-mint-50 px-3 py-1 text-xs font-semibold text-mint-800"
             >
-              <dt class="text-slate-500">Total dibayar</dt>
-              <dd class="font-semibold text-slate-900">
-                {{ formatMoney(ord.gross_amount, ord.currency) }}
-              </dd>
+              <lucide-icon name="circle-check" class="h-3.5 w-3.5" aria-hidden="true" />
+              Lunas
+            </span>
+          </div>
+
+          <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Ditagihkan kepada
+              </dt>
+              <dd class="mt-1 font-medium text-slate-900">{{ buyerName() }}</dd>
+              <dd class="break-all text-slate-500">{{ buyerEmail() }}</dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Tanggal pembayaran
+              </dt>
+              <dd class="mt-1 text-slate-800">{{ paidAtLabel() }}</dd>
+            </div>
+            <div>
+              <dt class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Metode pembayaran
+              </dt>
+              <dd class="mt-1 text-slate-800">{{ methodLabel() }}</dd>
+              @if (ord.va_number) {
+                <dd class="break-all font-mono text-xs text-slate-500">{{ ord.va_number }}</dd>
+              }
+            </div>
+            <div>
+              <dt class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Detail acara
+              </dt>
+              <dd class="mt-1 font-medium text-slate-900">{{ ev.title }}</dd>
+              <dd class="text-slate-600">{{ dateLabel() }} · {{ timeLabel() }}</dd>
+              <dd class="text-slate-600">{{ venueLabel() }}</dd>
+              <dd class="text-slate-500">{{ addressLabel() }}</dd>
             </div>
           </dl>
-          <a [routerLink]="['/events', ev.slug]" class="btn-primary mt-5">Kembali ke event</a>
+
+          <div class="mt-5 overflow-x-auto">
+            <table class="w-full min-w-[420px] text-left text-sm">
+              <thead>
+                <tr
+                  class="border-b border-slate-200 text-[10px] uppercase tracking-[0.12em] text-slate-500"
+                >
+                  <th scope="col" class="py-2 pr-2 font-semibold">Tiket</th>
+                  <th scope="col" class="px-2 py-2 text-right font-semibold">Jumlah</th>
+                  <th scope="col" class="px-2 py-2 text-right font-semibold">Harga satuan</th>
+                  <th scope="col" class="py-2 pl-2 text-right font-semibold">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-b border-slate-100">
+                  <td class="py-3 pr-2 font-medium text-slate-900">{{ ord.ticket_name }}</td>
+                  <td class="px-2 py-3 text-right text-slate-700">{{ ord.quantity }}</td>
+                  <td class="px-2 py-3 text-right text-slate-700">
+                    {{ formatMoney(ord.unit_price, ord.currency) }}
+                  </td>
+                  <td class="py-3 pl-2 text-right text-slate-700">{{ subtotalLabel() }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div
+            class="mt-4 flex items-baseline justify-between gap-3 border-t border-slate-900 pt-3"
+          >
+            <p class="text-sm font-semibold text-slate-900">Total dibayar</p>
+            <p class="text-lg font-bold text-slate-900">
+              {{ formatMoney(ord.gross_amount, ord.currency) }}
+            </p>
+          </div>
+
+          <p
+            class="mt-4 flex items-start gap-2 rounded-xl bg-mint-50 px-3 py-2.5 text-[11px] leading-relaxed text-mint-900"
+          >
+            <lucide-icon name="mail" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              E-tiket akan dikirim ke email
+              <span class="font-semibold">{{ buyerEmail() }}</span>
+              setelah pembayaran dikonfirmasi. Simpan invoice ini sebagai bukti pembayaran.
+            </span>
+          </p>
+
+          <div class="mt-5 flex flex-wrap gap-2">
+            <button type="button" class="btn-primary" (click)="downloadInvoice()">
+              <lucide-icon name="download" class="h-4 w-4" aria-hidden="true" />
+              Unduh invoice (PDF)
+            </button>
+            <a [routerLink]="['/events', ev.slug]" class="btn-secondary">Kembali ke event</a>
+          </div>
         </section>
       } @else if (isFinal()) {
         <section

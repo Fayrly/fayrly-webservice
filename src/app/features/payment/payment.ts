@@ -10,6 +10,7 @@ import { ApiError } from '../../core/models/api-error.model';
 import { Event, TicketOrder } from '../../core/models/event.model';
 import { errorMessage } from '../../core/util/errors';
 import { formatLongDate, formatMoney, formatTimeRange } from '../../core/util/format';
+import { downloadInvoicePdf } from '../../core/util/invoice-pdf';
 
 const POLL_MS = 5000;
 const FINAL_STATUSES = ['paid', 'expired', 'failed', 'cancelled'];
@@ -115,6 +116,30 @@ export class PaymentPage {
     return event ? formatTimeRange(event.starts_at, event.ends_at) : '';
   });
   protected readonly formatMoney = formatMoney;
+  protected readonly buyerName = computed(() => this.auth.user()?.name ?? 'Pembeli');
+  protected readonly buyerEmail = computed(() => this.auth.user()?.email ?? '');
+  protected readonly paidAtLabel = computed(() => {
+    const value = this.order()?.updated_at;
+    return value ? formatWibDateTime(value) : '';
+  });
+  protected readonly venueLabel = computed(() => {
+    const event = this.event();
+    if (!event) {
+      return '';
+    }
+    return [event.venue_name, event.city].filter(Boolean).join(' · ');
+  });
+  protected readonly addressLabel = computed(() => {
+    const event = this.event();
+    if (!event) {
+      return '';
+    }
+    return [event.venue_address, event.country].filter(Boolean).join(', ');
+  });
+  protected readonly subtotalLabel = computed(() => {
+    const order = this.order();
+    return order ? formatMoney(order.unit_price * order.quantity, order.currency) : '';
+  });
 
   constructor() {
     this.destroyRef.onDestroy(() => this.stopPolling());
@@ -192,6 +217,34 @@ export class PaymentPage {
         this.syncing.set(false);
         this.syncError.set(errorMessage(error));
       },
+    });
+  }
+
+  protected downloadInvoice(): void {
+    const event = this.event();
+    const order = this.order();
+    if (!event || !order) {
+      return;
+    }
+    const email = this.buyerEmail();
+    downloadInvoicePdf({
+      invoiceNumber: order.invoice_number,
+      statusLabel: order.status === 'paid' ? 'Lunas' : this.statusLabel(),
+      paidAtLabel: this.paidAtLabel(),
+      buyerName: this.buyerName(),
+      buyerEmail: email,
+      eventTitle: event.title,
+      eventWhen: `${this.dateLabel()} · ${this.timeLabel()}`,
+      eventVenue: this.venueLabel(),
+      eventAddress: this.addressLabel(),
+      ticketName: order.ticket_name,
+      quantity: order.quantity,
+      unitPrice: formatMoney(order.unit_price, order.currency),
+      subtotal: this.subtotalLabel(),
+      total: formatMoney(order.gross_amount, order.currency),
+      methodLabel: this.methodLabel(),
+      methodDetail: order.va_number ?? order.bill_key ?? '',
+      note: `E-tiket akan dikirim${email ? ` ke ${email}` : ''} setelah pembayaran dikonfirmasi. Simpan invoice ini sebagai bukti pembayaran.`,
     });
   }
 

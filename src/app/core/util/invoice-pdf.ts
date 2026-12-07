@@ -323,7 +323,7 @@ function drawInvoice(data: InvoicePdfData, logo: PdfImage | null): string {
   } else {
     page.text(MARGIN, 70, 18, 'F2', 'FAYRLY');
   }
-  page.text(MARGIN, logo ? logoHeight + 60 : 84, 8, 'F1', 'PT Fatamorgana Indah Abadi Harapan Angkasa', 0.45);
+  page.text(MARGIN, logo ? logoHeight + 60 : 84, 8, 'F1', 'PT Fatamorgana Abadi Indah Harapan Angkasa', 0.45);
   page.text(430, 70, 22, 'F2', 'INVOICE');
   page.textRight(RIGHT, 84, 11, 'F4', data.invoiceNumber, 0.2);
   page.line(MARGIN, 118, RIGHT, 118, 0.75);

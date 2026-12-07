@@ -13,6 +13,7 @@ import { formatLongDate, formatMoney, formatTimeRange } from '../../core/util/fo
 import { downloadInvoicePdf } from '../../core/util/invoice-pdf';
 
 const POLL_MS = 5000;
+const SUCCESS_MODAL_MS = 3000;
 const FINAL_STATUSES = ['paid', 'expired', 'failed', 'cancelled'];
 
 const METHOD_LABELS: Record<string, string> = {
@@ -54,6 +55,9 @@ function formatWibDateTime(value: string): string {
   selector: 'app-payment',
   imports: [RouterLink, LucideAngularModule],
   templateUrl: './payment.html',
+  host: {
+    '(document:keydown.escape)': 'closeSuccess()',
+  },
 })
 export class PaymentPage {
   private readonly eventService = inject(EventService);
@@ -71,8 +75,10 @@ export class PaymentPage {
   protected readonly syncError = signal<string | null>(null);
   protected readonly syncing = signal(false);
   protected readonly copied = signal(false);
+  readonly showSuccess = signal(false);
 
   private timer: ReturnType<typeof setInterval> | null = null;
+  private successTimer: ReturnType<typeof setTimeout> | null = null;
   private syncInFlight = false;
 
   protected readonly isPaid = computed(() => this.order()?.status === 'paid');
@@ -142,7 +148,10 @@ export class PaymentPage {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.stopPolling());
+    this.destroyRef.onDestroy(() => {
+      this.stopPolling();
+      this.clearSuccessTimer();
+    });
 
     if (!this.auth.isAuthenticated()) {
       this.router.navigate(['/masuk'], { queryParams: { returnUrl: this.router.url } });
@@ -208,6 +217,9 @@ export class PaymentPage {
         this.syncInFlight = false;
         this.syncing.set(false);
         this.order.set(updated);
+        if (updated.status === 'paid') {
+          this.openSuccess();
+        }
         if (this.isFinal()) {
           this.stopPolling();
         }
@@ -227,7 +239,7 @@ export class PaymentPage {
       return;
     }
     const email = this.buyerEmail();
-    downloadInvoicePdf({
+    void downloadInvoicePdf({
       invoiceNumber: order.invoice_number,
       statusLabel: order.status === 'paid' ? 'Lunas' : this.statusLabel(),
       paidAtLabel: this.paidAtLabel(),
@@ -263,11 +275,35 @@ export class PaymentPage {
     this.order.set(order);
     this.loading.set(false);
     this.title.setTitle(`Pembayaran — ${event.title} — Fayrly`);
+    if (order.status === 'paid') {
+      this.openSuccess();
+    }
     if (this.isFinal()) {
       this.stopPolling();
       return;
     }
     this.startPolling();
+  }
+
+  closeSuccess(): void {
+    this.clearSuccessTimer();
+    this.showSuccess.set(false);
+  }
+
+  private openSuccess(): void {
+    this.showSuccess.set(true);
+    this.clearSuccessTimer();
+    this.successTimer = setTimeout(() => {
+      this.successTimer = null;
+      this.showSuccess.set(false);
+    }, SUCCESS_MODAL_MS);
+  }
+
+  private clearSuccessTimer(): void {
+    if (this.successTimer !== null) {
+      clearTimeout(this.successTimer);
+      this.successTimer = null;
+    }
   }
 
   private startPolling(): void {
@@ -290,5 +326,6 @@ export class PaymentPage {
     this.syncError.set(null);
     this.event.set(null);
     this.order.set(null);
+    this.closeSuccess();
   }
 }

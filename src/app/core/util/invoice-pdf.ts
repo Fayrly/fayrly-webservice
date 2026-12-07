@@ -1,7 +1,8 @@
 /**
  * Dependency-free PDF writer for the buyer invoice.
  * Builds a single A4 page with the PDF core fonts (Helvetica, Helvetica-Bold,
- * Courier, Courier-Bold) so the frontend never ships a PDF library.
+ * Courier, Courier-Bold) plus the Fayrly logo rasterized from the SVG asset,
+ * so the frontend never ships a PDF library.
  */
 
 export interface InvoicePdfData {
@@ -29,10 +30,18 @@ const PAGE_HEIGHT = 841.89;
 const MARGIN = 48;
 const RIGHT = PAGE_WIDTH - MARGIN;
 const CONTENT_WIDTH = RIGHT - MARGIN;
+const LOGO_URL = '/brandlogo-black.svg';
+const LOGO_WIDTH = 104;
 
 const encoder = new TextEncoder();
 
 type FontName = 'F1' | 'F2' | 'F3' | 'F4';
+
+interface PdfImage {
+  width: number;
+  height: number;
+  rgb: Uint8Array;
+}
 
 const HELVETICA_UNITS: Record<string, number> = {
   ' ': 278,
@@ -171,6 +180,91 @@ function wrapText(value: string, size: number, font: FontName, maxWidth: number)
   return lines;
 }
 
+async function loadLogo(): Promise<PdfImage | null> {
+  try {
+    const response = await fetch(LOGO_URL);
+    if (!response.ok) {
+      return null;
+    }
+    const svg = await response.text();
+    const objectUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+      const image = new Image();
+      image.decoding = 'sync';
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('logo could not be decoded'));
+        image.src = objectUrl;
+      });
+      const width = Math.round(IMAGE_RENDER_WIDTH);
+      const height = Math.max(1, Math.round((image.height / image.width) * width));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        return null;
+      }
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      const { data } = context.getImageData(0, 0, width, height);
+
+      let left = width;
+      let right = -1;
+      let top = height;
+      let bottom = -1;
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const index = (y * width + x) * 4;
+          const isInk = data[index] < 245 || data[index + 1] < 245 || data[index + 2] < 245;
+          if (!isInk) {
+            continue;
+          }
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
+        }
+      }
+      if (right < 0 || bottom < 0) {
+        return { width: width, height, rgb: new Uint8Array(width * height * 3) };
+      }
+
+      const cropWidth = right - left + 1;
+      const cropHeight = bottom - top + 1;
+      const rgb = new Uint8Array(cropWidth * cropHeight * 3);
+      for (let y = 0; y < cropHeight; y += 1) {
+        for (let x = 0; x < cropWidth; x += 1) {
+          const source = ((y + top) * width + (x + left)) * 4;
+          const target = (y * cropWidth + x) * 3;
+          rgb[target] = data[source];
+          rgb[target + 1] = data[source + 1];
+          rgb[target + 2] = data[source + 2];
+        }
+      }
+      return { width: cropWidth, height: cropHeight, rgb };
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return null;
+  }
+}
+
+const IMAGE_RENDER_WIDTH = 480;
+
+async function deflate(bytes: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const stream = new Blob([bytes as unknown as BlobPart])
+      .stream()
+      .pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
 class InvoicePage {
   private readonly ops: string[] = [];
 
@@ -196,6 +290,12 @@ class InvoicePage {
     this.text(xRight - textWidth(value, size, font), y, size, font, value, gray);
   }
 
+  image(x: number, y: number, width: number, height: number, name: string): void {
+    this.ops.push(
+      `q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${x.toFixed(2)} ${(PAGE_HEIGHT - y - height).toFixed(2)} cm /${name} Do Q`,
+    );
+  }
+
   line(x1: number, y1: number, x2: number, y2: number, gray = 0.8, width = 0.7): void {
     const color = `${gray} ${gray} ${gray} RG`;
     this.ops.push(
@@ -214,39 +314,44 @@ class InvoicePage {
   }
 }
 
-function drawInvoice(data: InvoicePdfData): string {
+function drawInvoice(data: InvoicePdfData, logo: PdfImage | null): string {
   const page = new InvoicePage();
 
-  page.text(MARGIN, 70, 18, 'F2', 'FAYRLY');
-  page.text(MARGIN, 84, 8, 'F1', 'PT Fatamorgana Indah Abadi Harapan Angkasa', 0.45);
+  const logoHeight = logo ? (LOGO_WIDTH * logo.height) / logo.width : 0;
+  if (logo) {
+    page.image(MARGIN, 40, LOGO_WIDTH, logoHeight, 'Im1');
+  } else {
+    page.text(MARGIN, 70, 18, 'F2', 'FAYRLY');
+  }
+  page.text(MARGIN, logo ? logoHeight + 60 : 84, 8, 'F1', 'PT Fatamorgana Indah Abadi Harapan Angkasa', 0.45);
   page.text(430, 70, 22, 'F2', 'INVOICE');
   page.textRight(RIGHT, 84, 11, 'F4', data.invoiceNumber, 0.2);
-  page.line(MARGIN, 100, RIGHT, 100, 0.75);
+  page.line(MARGIN, 118, RIGHT, 118, 0.75);
 
-  page.text(MARGIN, 124, 7.5, 'F2', 'NOMOR INVOICE', 0.45);
-  page.text(MARGIN, 138, 12, 'F4', data.invoiceNumber);
-  page.text(MARGIN, 160, 7.5, 'F2', 'STATUS', 0.45);
-  page.text(MARGIN, 174, 11, 'F2', data.statusLabel);
+  page.text(MARGIN, 142, 7.5, 'F2', 'NOMOR INVOICE', 0.45);
+  page.text(MARGIN, 156, 12, 'F4', data.invoiceNumber);
+  page.text(MARGIN, 178, 7.5, 'F2', 'STATUS', 0.45);
+  page.text(MARGIN, 192, 11, 'F2', data.statusLabel);
 
-  page.text(330, 124, 7.5, 'F2', 'TANGGAL PEMBAYARAN', 0.45);
-  page.text(330, 138, 9, 'F1', data.paidAtLabel);
-  page.text(330, 160, 7.5, 'F2', 'METODE PEMBAYARAN', 0.45);
-  page.text(330, 174, 9, 'F1', data.methodLabel);
+  page.text(330, 142, 7.5, 'F2', 'TANGGAL PEMBAYARAN', 0.45);
+  page.text(330, 156, 9, 'F1', data.paidAtLabel);
+  page.text(330, 178, 7.5, 'F2', 'METODE PEMBAYARAN', 0.45);
+  page.text(330, 192, 9, 'F1', data.methodLabel);
   if (data.methodDetail) {
-    page.text(330, 186, 9, 'F3', data.methodDetail, 0.35);
+    page.text(330, 204, 9, 'F3', data.methodDetail, 0.35);
   }
 
-  page.text(MARGIN, 214, 7.5, 'F2', 'DITAGIHKAN KEPADA', 0.45);
-  page.text(MARGIN, 228, 10, 'F2', data.buyerName);
-  page.text(MARGIN, 241, 9, 'F1', data.buyerEmail, 0.35);
+  page.text(MARGIN, 232, 7.5, 'F2', 'DITAGIHKAN KEPADA', 0.45);
+  page.text(MARGIN, 246, 10, 'F2', data.buyerName);
+  page.text(MARGIN, 259, 9, 'F1', data.buyerEmail, 0.35);
 
-  page.text(MARGIN, 272, 7.5, 'F2', 'DETAIL ACARA', 0.45);
-  page.text(MARGIN, 286, 11, 'F2', data.eventTitle);
-  page.text(MARGIN, 300, 9, 'F1', data.eventWhen);
-  page.text(MARGIN, 313, 9, 'F1', data.eventVenue);
-  page.text(MARGIN, 326, 9, 'F1', data.eventAddress, 0.35);
+  page.text(MARGIN, 290, 7.5, 'F2', 'DETAIL ACARA', 0.45);
+  page.text(MARGIN, 304, 11, 'F2', data.eventTitle);
+  page.text(MARGIN, 318, 9, 'F1', data.eventWhen);
+  page.text(MARGIN, 331, 9, 'F1', data.eventVenue);
+  page.text(MARGIN, 344, 9, 'F1', data.eventAddress, 0.35);
 
-  const headerY = 366;
+  const headerY = 384;
   page.text(MARGIN, headerY, 7.5, 'F2', 'TIKET', 0.45);
   page.textRight(360, headerY, 7.5, 'F2', 'JUMLAH', 0.45);
   page.textRight(455, headerY, 7.5, 'F2', 'HARGA SATUAN', 0.45);
@@ -285,38 +390,78 @@ function drawInvoice(data: InvoicePdfData): string {
   return page.content();
 }
 
-export function buildInvoicePdf(data: InvoicePdfData): Blob {
-  const content = drawInvoice(data);
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH.toFixed(2)} ${PAGE_HEIGHT.toFixed(2)}] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R /F4 7 0 R >> >> /Contents 8 0 R >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`,
-  ];
+class PdfWriter {
+  private readonly parts: Uint8Array[] = [];
+  private size = 0;
 
-  let pdf = '%PDF-1.4\n';
-  const offsets: number[] = [];
-  objects.forEach((body, index) => {
-    offsets.push(encoder.encode(pdf).length);
-    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
-  });
+  get offset(): number {
+    return this.size;
+  }
 
-  const xrefStart = encoder.encode(pdf).length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  offsets.forEach((offset) => {
-    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
-  });
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+  write(value: string | Uint8Array): void {
+    const bytes = typeof value === 'string' ? encoder.encode(value) : value;
+    this.parts.push(bytes);
+    this.size += bytes.length;
+  }
 
-  return new Blob([pdf], { type: 'application/pdf' });
+  toBlob(): Blob {
+    return new Blob(this.parts as unknown as BlobPart[], { type: 'application/pdf' });
+  }
 }
 
-export function downloadInvoicePdf(data: InvoicePdfData): void {
-  const blob = buildInvoicePdf(data);
+export async function buildInvoicePdf(data: InvoicePdfData): Promise<Blob> {
+  const logo = await loadLogo();
+  const content = drawInvoice(data, logo);
+  const compressed = logo ? await deflate(logo.rgb) : null;
+  const useLogo = !!logo && !!compressed;
+
+  const pageResources = useLogo
+    ? `<< /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R /F4 7 0 R >> /XObject << /Im1 9 0 R >> >>`
+    : `<< /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R /F4 7 0 R >> >>`;
+
+  const objects: (string | Uint8Array)[][] = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+    [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH.toFixed(2)} ${PAGE_HEIGHT.toFixed(2)}] /Resources ${pageResources} /Contents 8 0 R >>`,
+    ],
+    ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'],
+    ['<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],
+    ['<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>'],
+    ['<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>'],
+    [`<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`],
+  ];
+
+  if (useLogo && logo && compressed) {
+    objects.push([
+      `<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${compressed.length} >>\nstream\n`,
+      compressed,
+      '\nendstream',
+    ]);
+  }
+
+  const writer = new PdfWriter();
+  writer.write('%PDF-1.4\n');
+  const offsets: number[] = [];
+  objects.forEach((parts, index) => {
+    offsets.push(writer.offset);
+    writer.write(`${index + 1} 0 obj\n`);
+    parts.forEach((part) => writer.write(part));
+    writer.write('\nendobj\n');
+  });
+
+  const xrefStart = writer.offset;
+  writer.write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`);
+  offsets.forEach((offset) => {
+    writer.write(`${String(offset).padStart(10, '0')} 00000 n \n`);
+  });
+  writer.write(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+
+  return writer.toBlob();
+}
+
+export async function downloadInvoicePdf(data: InvoicePdfData): Promise<void> {
+  const blob = await buildInvoicePdf(data);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

@@ -75,8 +75,11 @@
             <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
               {{ dateLabel() }} · {{ timeLabel() }}
             </p>
-            <p class="mt-1 text-[11px] text-slate-400">
-              Order ID <span class="font-medium text-slate-500">{{ ord.id }}</span>
+            <p class="mt-1 text-[11px] text-slate-500">
+              No. invoice
+              <span class="font-mono font-semibold tracking-wide text-slate-800">{{
+                ord.invoice_number
+              }}</span>
             </p>
           </div>
           <div class="shrink-0 text-right">
@@ -100,9 +103,34 @@
           </span>
           <h2 class="mt-3 text-lg font-semibold text-slate-900">Pembayaran berhasil</h2>
           <p class="mx-auto mt-1 max-w-md text-sm leading-relaxed text-slate-500">
-            Pembayaranmu sudah terkonfirmasi. Simpan order ID di atas dan tunjukkan saat masuk
-            acara.
+            Pembayaranmu sudah terkonfirmasi. Simpan struk ini dan tunjukkan nomor invoice saat
+            masuk acara.
           </p>
+          <dl
+            class="mx-auto mt-4 max-w-sm space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left text-sm"
+            aria-label="Struk pembayaran"
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-slate-500">No. invoice</dt>
+              <dd class="font-mono font-semibold tracking-wide text-slate-900">
+                {{ ord.invoice_number }}
+              </dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-3">
+              <dt class="text-slate-500">Tiket</dt>
+              <dd class="text-right font-medium text-slate-800">
+                {{ ord.ticket_name }} · {{ ord.quantity }} tiket
+              </dd>
+            </div>
+            <div
+              class="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2"
+            >
+              <dt class="text-slate-500">Total dibayar</dt>
+              <dd class="font-semibold text-slate-900">
+                {{ formatMoney(ord.gross_amount, ord.currency) }}
+              </dd>
+            </div>
+          </dl>
           <a [routerLink]="['/events', ev.slug]" class="btn-primary mt-5">Kembali ke event</a>
         </section>
       } @else if (isFinal()) {

@@ -77,6 +77,7 @@ export interface TicketType {
 
 export interface TicketOrder {
   id: string;
+  invoice_number: string;
   event_id: string;
   ticket_type_id: string;
   event_title: string;

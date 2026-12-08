@@ -7,7 +7,7 @@ import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs'
 import { AuthService } from '../../core/api/auth.service';
 import { EventService } from '../../core/api/event.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { Event, TicketType } from '../../core/models/event.model';
+import { Event, TicketAttendee, TicketType } from '../../core/models/event.model';
 import { errorMessage } from '../../core/util/errors';
 import { formatLongDate, formatMoney, formatTimeRange } from '../../core/util/format';
 
@@ -44,6 +44,7 @@ export class CheckoutPage {
   protected readonly error = signal<string | null>(null);
 
   protected readonly quantity = signal(1);
+  protected readonly attendees = signal<TicketAttendee[]>([]);
   protected readonly method = signal('bca_va');
   protected readonly paying = signal(false);
   protected readonly payError = signal<string | null>(null);
@@ -120,6 +121,14 @@ export class CheckoutPage {
     const tier = this.tier();
     return tier ? tier.price * this.quantity() : 0;
   });
+  protected readonly attendeesValid = computed(() =>
+    this.attendees().every(
+      (attendee) =>
+        attendee.name.trim() !== '' &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(attendee.email.trim()) &&
+        /^\+?\d{8,15}$/.test(attendee.phone.replace(/[\s\-()]/g, '')),
+    ),
+  );
   protected readonly canPay = computed(() => {
     const value = this.event();
     const tier = this.tier();
@@ -179,6 +188,14 @@ export class CheckoutPage {
       });
   }
 
+  protected onAttendeeInput(index: number, field: keyof TicketAttendee, event: InputEvent): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.attendees.update((list) =>
+      list.map((attendee, i) => (i === index ? { ...attendee, [field]: value } : attendee)),
+    );
+    this.payError.set(null);
+  }
+
   protected selectMethod(id: string): void {
     if (id === this.method()) {
       return;
@@ -190,14 +207,25 @@ export class CheckoutPage {
   protected pay(): void {
     const value = this.event();
     const tier = this.tier();
-    if (!value || !tier || !this.canPay() || this.paying()) {
+    if (!value || !tier || !this.canPay() || !this.attendeesValid() || this.paying()) {
       return;
     }
     this.paying.set(true);
     this.payError.set(null);
     this.orderKey ??= crypto.randomUUID();
     this.eventService
-      .createOrder(value.id, tier.id, this.quantity(), this.orderKey, this.method())
+      .createOrder(
+        value.id,
+        tier.id,
+        this.quantity(),
+        this.orderKey,
+        this.method(),
+        this.attendees().map((attendee) => ({
+          name: attendee.name.trim(),
+          email: attendee.email.trim(),
+          phone: attendee.phone.trim(),
+        })),
+      )
       .subscribe({
         next: (order) => {
           this.paying.set(false);
@@ -216,6 +244,7 @@ export class CheckoutPage {
     const requested = Number(this.route.snapshot.queryParamMap.get('qty') ?? '1');
     const limit = Math.max(1, Math.min(MAX_QUANTITY, tier?.available ?? 1));
     this.quantity.set(Math.min(limit, Number.isFinite(requested) ? Math.max(1, requested) : 1));
+    this.syncAttendees(this.quantity());
     this.event.set(value);
     this.tier.set(tier);
     this.loading.set(false);
@@ -226,8 +255,15 @@ export class CheckoutPage {
     this.title.setTitle(`Konfirmasi pesanan — ${value.title} — Fayrly`);
   }
 
+  private syncAttendees(count: number): void {
+    this.attendees.update((list) =>
+      Array.from({ length: count }, (_, i) => list[i] ?? { name: '', email: '', phone: '' }),
+    );
+  }
+
   private reset(): void {
     this.loading.set(true);
+    this.attendees.set([]);
     this.notFound.set(false);
     this.error.set(null);
     this.payError.set(null);

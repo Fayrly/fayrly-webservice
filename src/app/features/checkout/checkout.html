@@ -96,6 +96,75 @@
 
           <section
             class="rounded-2xl border border-slate-200 bg-white p-5"
+            aria-labelledby="peserta-heading"
+          >
+            <h2 id="peserta-heading" class="text-base font-semibold text-slate-900">
+              Data peserta
+            </h2>
+            <p class="mt-0.5 text-xs text-slate-500">
+              Satu tiket untuk satu orang. Nama yang diisi tidak bisa diubah dan tiket tidak bisa
+              dipindah tangan.
+            </p>
+
+            <div class="mt-4 space-y-4">
+              @for (attendee of attendees(); track $index; let i = $index) {
+                <fieldset class="rounded-xl border border-slate-200 p-4">
+                  <legend
+                    class="px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  >
+                    Tiket {{ i + 1 }}
+                  </legend>
+                  <div class="mt-1 grid gap-3 sm:grid-cols-2">
+                    <label class="block sm:col-span-2">
+                      <span class="mb-1 block text-xs font-medium text-slate-600"
+                        >Nama lengkap</span
+                      >
+                      <input
+                        type="text"
+                        class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors duration-150 focus:border-slate-400"
+                        [value]="attendee.name"
+                        (input)="onAttendeeInput(i, 'name', $event)"
+                        autocomplete="name"
+                        required
+                      />
+                    </label>
+                    <label class="block">
+                      <span class="mb-1 block text-xs font-medium text-slate-600">Email</span>
+                      <input
+                        type="email"
+                        class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors duration-150 focus:border-slate-400"
+                        [value]="attendee.email"
+                        (input)="onAttendeeInput(i, 'email', $event)"
+                        autocomplete="email"
+                        required
+                      />
+                    </label>
+                    <label class="block">
+                      <span class="mb-1 block text-xs font-medium text-slate-600">No. HP</span>
+                      <input
+                        type="tel"
+                        class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition-colors duration-150 focus:border-slate-400"
+                        [value]="attendee.phone"
+                        (input)="onAttendeeInput(i, 'phone', $event)"
+                        autocomplete="tel"
+                        required
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              }
+            </div>
+
+            <p
+              class="mt-3 flex items-start gap-1.5 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500"
+            >
+              <lucide-icon name="qr-code" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              E-tiket berisi QR dikirim ke email masing-masing peserta setelah pembayaran berhasil.
+            </p>
+          </section>
+
+          <section
+            class="rounded-2xl border border-slate-200 bg-white p-5"
             aria-labelledby="metode-heading"
           >
             <h2 id="metode-heading" class="text-base font-semibold text-slate-900">
@@ -174,7 +243,7 @@
             <button
               type="button"
               class="btn-primary mt-4 w-full"
-              [disabled]="!canPay() || paying()"
+              [disabled]="!canPay() || paying() || !attendeesValid()"
               (click)="pay()"
             >
               @if (paying()) {
@@ -190,6 +259,10 @@
               <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
                 Tiket ini sedang tidak bisa dipesan. Kembali ke pilihan tiket untuk melihat stok
                 terbaru.
+              </p>
+            } @else if (!attendeesValid()) {
+              <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+                Lengkapi nama, email, dan nomor HP yang valid untuk setiap peserta.
               </p>
             }
 

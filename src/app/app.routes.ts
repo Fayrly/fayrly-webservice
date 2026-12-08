@@ -33,6 +33,12 @@ export const routes: Routes = [
       import('./features/event-detail/event-detail').then((m) => m.EventDetailPage),
   },
   {
+    path: 't/:token',
+    title: 'Verifikasi e-tiket — Fayrly',
+    loadComponent: () =>
+      import('./features/ticket-verify/ticket-verify').then((m) => m.TicketVerifyPage),
+  },
+  {
     path: 'ulasan',
     title: 'Ulasan pengguna — Fayrly',
     loadComponent: () => import('./features/reviews/reviews').then((m) => m.ReviewsPage),

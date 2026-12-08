@@ -5,8 +5,10 @@ import {
   Event,
   EventListResponse,
   EventQuery,
+  TicketAttendee,
   TicketOrder,
   TicketType,
+  TicketVerification,
 } from '../models/event.model';
 
 @Injectable({ providedIn: 'root' })
@@ -58,13 +60,20 @@ export class EventService {
     quantity: number,
     idempotencyKey: string,
     paymentMethod: string,
+    attendees: TicketAttendee[],
   ): Observable<TicketOrder> {
     return this.http
       .post<{ data: TicketOrder }>(
         `/events/${encodeURIComponent(eventId)}/orders`,
-        { ticket_type_id: ticketTypeId, quantity, payment_method: paymentMethod },
+        { ticket_type_id: ticketTypeId, quantity, payment_method: paymentMethod, attendees },
         { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) },
       )
+      .pipe(map((response) => response.data));
+  }
+
+  verifyTicket(token: string): Observable<TicketVerification> {
+    return this.http
+      .get<{ data: TicketVerification }>(`/tickets/${encodeURIComponent(token)}`)
       .pipe(map((response) => response.data));
   }
 

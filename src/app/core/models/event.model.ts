@@ -101,6 +101,26 @@ export interface TicketOrder {
   updated_at: string;
 }
 
+export interface TicketAttendee {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export type TicketVerificationStatus = 'valid' | 'checked_in' | 'invalid';
+
+export interface TicketVerification {
+  status: TicketVerificationStatus;
+  event_title: string;
+  event_starts_at: string;
+  venue_name: string;
+  venue_address: string;
+  ticket_name: string;
+  attendee_name: string;
+  invoice_number: string;
+  checked_in_at?: string | null;
+}
+
 export const EVENT_TYPE_LABEL: Record<EventType, string> = {
   concert: 'Konser',
   charity: 'Amal',

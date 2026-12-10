@@ -213,7 +213,7 @@
           } @else {
             <button type="button" class="btn-primary mt-4 w-full" disabled>
               <lucide-icon name="ticket" class="h-4 w-4" aria-hidden="true" />
-              {{ ev.status === 'completed' ? 'Event telah selesai' : ev.status === 'cancelled' ? 'Event dibatalkan' : 'Tiket belum dijual' }}
+              {{ salesClosed() || ev.status === 'completed' ? 'Event telah selesai' : ev.status === 'cancelled' ? 'Event dibatalkan' : 'Tiket belum dijual' }}
             </button>
           }
           <p class="mt-2 text-xs leading-relaxed text-slate-500">
@@ -441,7 +441,7 @@
         </a>
       } @else {
         <button type="button" class="btn-primary min-w-36 shrink-0" disabled>
-          {{ ev.status === 'completed' ? 'Selesai' : ev.status === 'cancelled' ? 'Dibatalkan' : 'Belum dijual' }}
+          {{ salesClosed() || ev.status === 'completed' ? 'Selesai' : ev.status === 'cancelled' ? 'Dibatalkan' : 'Belum dijual' }}
         </button>
       }
     </div>

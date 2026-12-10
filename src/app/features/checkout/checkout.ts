@@ -132,10 +132,15 @@ export class CheckoutPage {
   protected readonly canPay = computed(() => {
     const value = this.event();
     const tier = this.tier();
+    if (!value || !tier) {
+      return false;
+    }
+    // Sales stop when the event ends, or at its start when no end time is set.
+    const closeAt = value.ends_at ?? value.starts_at;
+    const salesClosed = !!closeAt && new Date(closeAt).getTime() <= Date.now();
     return (
-      !!value &&
-      !!tier &&
       (value.status === 'published' || value.status === 'ongoing') &&
+      !salesClosed &&
       tier.active &&
       tier.available >= this.quantity()
     );

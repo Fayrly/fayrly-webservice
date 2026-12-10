@@ -9,6 +9,7 @@ import { EventService } from '../../core/api/event.service';
 import { ApiError } from '../../core/models/api-error.model';
 import { Event, TicketAttendee, TicketType } from '../../core/models/event.model';
 import { errorMessage } from '../../core/util/errors';
+import { isSalesClosed } from '../../core/util/event-status';
 import { formatLongDate, formatMoney, formatTimeRange } from '../../core/util/format';
 
 interface PaymentMethodOption {
@@ -132,15 +133,11 @@ export class CheckoutPage {
   protected readonly canPay = computed(() => {
     const value = this.event();
     const tier = this.tier();
-    if (!value || !tier) {
-      return false;
-    }
-    // Sales stop when the event ends, or at its start when no end time is set.
-    const closeAt = value.ends_at ?? value.starts_at;
-    const salesClosed = !!closeAt && new Date(closeAt).getTime() <= Date.now();
     return (
+      !!value &&
+      !!tier &&
       (value.status === 'published' || value.status === 'ongoing') &&
-      !salesClosed &&
+      !isSalesClosed(value) &&
       tier.active &&
       tier.available >= this.quantity()
     );

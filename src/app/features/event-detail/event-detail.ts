@@ -12,6 +12,7 @@ import { ApiError } from '../../core/models/api-error.model';
 import { EVENT_TYPE_LABEL, Event, EventType } from '../../core/models/event.model';
 import { Review, ReviewSummary } from '../../core/models/review.model';
 import { errorMessage } from '../../core/util/errors';
+import { isSalesClosed } from '../../core/util/event-status';
 import {
   extraDays,
   formatLongDate,
@@ -94,21 +95,15 @@ export class EventDetailPage {
     }
     return Math.min(100, Math.round(((event.donation_raised ?? 0) / event.donation_target) * 100));
   });
-  	protected readonly salesClosed = computed(() => {
-	  const event = this.event();
-	  if (!event) {
-	    return false;
-	  }
-	  const closeAt = event.ends_at ?? event.starts_at;
-	  return !!closeAt && new Date(closeAt).getTime() <= Date.now();
-	});
-	protected readonly canBuy = computed(() => {
-	  const status = this.event()?.status;
-	  if (status !== 'published' && status !== 'ongoing') {
-	    return false;
-	  }
-	  return !this.salesClosed();
-	});
+  protected readonly salesClosed = computed(() => isSalesClosed(this.event()));
+  protected readonly canBuy = computed(() => {
+    const event = this.event();
+    const status = event?.status;
+    if (status !== 'published' && status !== 'ongoing') {
+      return false;
+    }
+    return !this.salesClosed();
+  });
   protected readonly averageLabel = computed(() => {
     const summary = this.reviewSummary();
     return summary.count > 0 ? summary.average.toFixed(1).replace('.', ',') : '—';

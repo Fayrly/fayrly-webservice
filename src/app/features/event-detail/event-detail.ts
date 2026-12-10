@@ -9,7 +9,7 @@ import { AuthService } from '../../core/api/auth.service';
 import { EventService } from '../../core/api/event.service';
 import { ReviewService } from '../../core/api/review.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { EVENT_TYPE_LABEL, Event, EventType } from '../../core/models/event.model';
+import { Event } from '../../core/models/event.model';
 import { Review, ReviewSummary } from '../../core/models/review.model';
 import { errorMessage } from '../../core/util/errors';
 import { isSalesClosed } from '../../core/util/event-status';
@@ -63,10 +63,6 @@ export class EventDetailPage {
   protected readonly reviewSuccess = signal(false);
   protected readonly reviewStars = [1, 2, 3, 4, 5];
 
-  protected readonly typeLabel = computed(() => {
-    const event = this.event();
-    return event ? (EVENT_TYPE_LABEL[event.type as EventType] ?? 'Event') : '';
-  });
   protected readonly orgInitials = computed(() => initials(this.event()?.organizer_name ?? ''));
   protected readonly dateLabel = computed(() => {
     const event = this.event();

@@ -7,7 +7,7 @@ import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs'
 import { AuthService } from '../../core/api/auth.service';
 import { EventService } from '../../core/api/event.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { EVENT_TYPE_LABEL, Event, EventType, TicketType } from '../../core/models/event.model';
+import { Event, TicketType } from '../../core/models/event.model';
 import { errorMessage } from '../../core/util/errors';
 import { formatLongDate, formatMoney, formatNumber, formatTimeRange } from '../../core/util/format';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -149,10 +149,6 @@ export class TicketPage {
   protected readonly formatMoney = formatMoney;
   protected readonly formatNumber = formatNumber;
 
-  protected readonly typeLabel = computed(() => {
-    const value = this.event();
-    return value ? (EVENT_TYPE_LABEL[value.type as EventType] ?? 'Event') : '';
-  });
   protected readonly dateLabel = computed(() => {
     const value = this.event();
     return value ? formatLongDate(value.starts_at) : '';

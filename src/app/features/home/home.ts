@@ -153,10 +153,6 @@ export class HomePage {
     this.destroyRef.onDestroy(() => this.stopAutoplay());
   }
 
-  protected typeLabel(type: EventType): string {
-    return EVENT_TYPE_LABEL[type] ?? 'Event';
-  }
-
   protected priceLabel(event: Event): string {
     return formatCompactPrice(event.price_min, event.currency);
   }

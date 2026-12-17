@@ -9,7 +9,7 @@ import { AuthService } from '../../core/api/auth.service';
 import { EventService } from '../../core/api/event.service';
 import { ReviewService } from '../../core/api/review.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { Event } from '../../core/models/event.model';
+import { Event, EventArtist } from '../../core/models/event.model';
 import { Review, ReviewSummary } from '../../core/models/review.model';
 import { errorMessage } from '../../core/util/errors';
 import { isSalesClosed } from '../../core/util/event-status';
@@ -51,6 +51,8 @@ export class EventDetailPage {
   protected readonly error = signal<string | null>(null);
   protected readonly notFound = signal(false);
   protected readonly expanded = signal(false);
+
+  protected readonly artists = signal<EventArtist[]>([]);
 
   protected readonly reviews = signal<Review[]>([]);
   protected readonly reviewSummary = signal<ReviewSummary>({ count: 0, average: 0 });
@@ -128,6 +130,7 @@ export class EventDetailPage {
           this.notFound.set(false);
           this.expanded.set(false);
           this.event.set(null);
+          this.artists.set([]);
           this.reviews.set([]);
           this.reviewSummary.set({ count: 0, average: 0 });
           this.reviewsLoading.set(true);
@@ -266,7 +269,25 @@ export class EventDetailPage {
     this.loading.set(false);
     this.event.set(event);
     this.title.setTitle(`${event.title} — Fayrly`);
+    this.loadArtists(event.slug);
     this.loadReviews(event.slug);
+  }
+
+  private loadArtists(slug: string): void {
+    this.eventService.listArtists(slug).subscribe({
+      next: (artists) => {
+        if (this.event()?.slug !== slug) {
+          return;
+        }
+        this.artists.set(artists);
+      },
+      error: () => {
+        if (this.event()?.slug !== slug) {
+          return;
+        }
+        this.artists.set([]);
+      },
+    });
   }
 
   private applyError(error: unknown): void {

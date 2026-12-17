@@ -62,6 +62,17 @@ export interface EventQuery {
   pageSize?: number;
 }
 
+export interface EventArtist {
+  id: string;
+  event_id: string;
+  catalog_artist_id?: string;
+  name: string;
+  role?: string;
+  photo_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TicketType {
   id: string;
   event_id: string;

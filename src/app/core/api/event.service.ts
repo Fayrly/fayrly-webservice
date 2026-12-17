@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
   Event,
+  EventArtist,
   EventListResponse,
   EventQuery,
   TicketAttendee,
@@ -45,6 +46,12 @@ export class EventService {
   get(idOrSlug: string): Observable<Event> {
     return this.http
       .get<{ data: Event }>(`/events/${encodeURIComponent(idOrSlug)}`)
+      .pipe(map((response) => response.data));
+  }
+
+  listArtists(idOrSlug: string): Observable<EventArtist[]> {
+    return this.http
+      .get<{ data: EventArtist[] }>(`/events/${encodeURIComponent(idOrSlug)}/artists`)
       .pipe(map((response) => response.data));
   }
 

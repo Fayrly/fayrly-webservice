@@ -1,0 +1,63 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: fayrly-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: ci
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      DEPLOY_ENV: ${{ github.ref_name == 'main' && 'prod' || 'staging' }}
+      DEPLOY_URL: ${{ github.ref_name == 'main' && 'https://fayrly.my.id' || 'https://staging.fayrly.my.id' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Configure SSH
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' '${{ secrets.VPS_SSH_KEY }}' > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' '${{ secrets.VPS_KNOWN_HOSTS }}' > ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<'EOF'
+          Host fayrly-vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_USER }}
+            Port ${{ secrets.VPS_PORT }}
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+          EOF
+          chmod 600 ~/.ssh/config
+      - name: Deploy public frontend
+        run: |
+          set -euo pipefail
+          out_dir="$(dirname "$(find dist -type f -name index.html -print -quit)")"
+          test -f "$out_dir/index.html"
+          rsync -az --delete "$out_dir/" "fayrly-vps:/srv/fayrly/$DEPLOY_ENV/web/"
+      - name: Verify deployment
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 2 "$DEPLOY_URL/" >/dev/null

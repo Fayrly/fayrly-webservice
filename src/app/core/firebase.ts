@@ -3,7 +3,7 @@ import { getAuth } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyB3JRQKuOF0ruoosB1f5yFMs6sXkPABK88',
-  authDomain: 'fayrly-ce8ac.firebaseapp.com',
+  authDomain: 'fayrly.my.id',
   projectId: 'fayrly-ce8ac',
   storageBucket: 'fayrly-ce8ac.firebasestorage.app',
   messagingSenderId: '82427319495',
